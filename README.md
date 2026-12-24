@@ -10,7 +10,7 @@ One scroll is one day: the sun drives the story, the projects sundial and the co
 - `data/site.ts`: name, intro, email, links and the story chapters
 - `data/projects.ts`: projects. Set `sample: false` to remove the "Sample project" tag. Add `caseStudy` to give a project its own page.
 
-The email, links and every project are placeholders.
+Every project is a placeholder.
 
 ## How it works
 
