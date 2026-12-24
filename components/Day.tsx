@@ -23,7 +23,6 @@ const HORIZON = 64; // % of the stage, morning
 const DUSK_HORIZON = 70;
 
 const FIRST_YEAR = Number(chapters[0].when.slice(-4));
-const THIS_YEAR = Number(chapters[chapters.length - 1].when.slice(-4));
 
 // The loading screen plays once per page load, not on every return from a case study.
 let sunHasRisen = false;
@@ -103,7 +102,7 @@ export default function Day() {
           })
           .to(".loader-line", { scaleX: 1, duration: 1.9, ease: "power1.inOut" }, 0)
           .to(year, {
-            value: THIS_YEAR,
+            value: new Date().getFullYear(),
             duration: 1.9,
             ease: "power1.inOut",
             onUpdate: () => { yearLabel.textContent = String(Math.round(year.value)); },
