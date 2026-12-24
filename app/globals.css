@@ -64,13 +64,15 @@ a { color: inherit; text-underline-offset: 6px; }
 .contact h2 { max-width: 9.2em; font: 800 clamp(46px, min(8.4vw, 14svh), 121px)/0.98 var(--display); letter-spacing: -0.02em; }
 .contact-lead p { text-wrap: pretty; margin-top: 28px; max-width: 470px; font-size: clamp(18px, 1.6vw, 23px); line-height: 1.4; }
 .contact-links { background: var(--fern); color: #fff; padding: 40px var(--gutter); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 48px; }
-.contact-email { font: 750 clamp(25px, 3.4vw, 48px)/1.2 var(--display); text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.contact-email { font: 750 min(5.4vw, 48px, max(25px, 3.4vw))/1.2 var(--display); text-decoration-thickness: 3px; text-underline-offset: 8px; }
 .contact-links div { display: flex; gap: 28px; font-size: 19px; font-weight: 600; }
 .contact-links div a { display: inline-flex; align-items: center; min-height: 44px; }
 
-/* ---------- Pinned stage: everything shares one screen ---------- */
+/* ---------- Fixed stage: everything shares one screen, the page is only the scroll track ---------- */
+[data-live] .day { height: calc((1 + var(--screens)) * 100svh); }
+[data-loading] { overflow: hidden; }
 [data-live] .site-nav { position: fixed; }
-[data-live] .stage { position: relative; height: 100svh; overflow: hidden; }
+[data-live] .stage { position: fixed; inset: 0 0 auto; height: 100svh; }
 [data-live] .stage > section { position: absolute; inset: 0; padding: 0; background: none; pointer-events: none; }
 [data-live] .stage a { pointer-events: auto; }
 [data-live] :is(.story, .projects, .contact) { visibility: hidden; }
@@ -79,6 +81,9 @@ a { color: inherit; text-underline-offset: 6px; }
 .sky, .ground { position: absolute; inset: 0; }
 .sky { background: var(--dawn); }
 .ground { background: var(--moss); transform: translateY(64%); }
+/* Phones: fills the strip that appears below the stage when the address bar hides. */
+.ground::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 30vh; background: inherit; }
+:is(.ground, .sun, .rings, .name-shadow, .dial) { will-change: transform; }
 .horizon { position: absolute; top: 0; left: 0; right: 0; height: 0; }
 .rings, .dusk-ring { position: absolute; left: 50%; top: 64%; width: 0; height: 0; }
 .rings i { position: absolute; border-radius: 50%; width: calc(var(--r) * var(--u)); height: calc(var(--r) * var(--u)); left: calc(var(--r) * var(--u) / -2); top: calc(var(--r) * var(--u) / -2); background: var(--c); }

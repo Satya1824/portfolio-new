@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRef, useState, type MouseEvent } from "react";
 import { projects } from "@/data/projects";
 import { chapters, site } from "@/data/site";
-import { gsap, ScrollSmoother, ScrollTrigger, SplitText, useGSAP } from "./gsap";
+import { gsap, ScrollTrigger, SplitText, useGSAP } from "./gsap";
 import ProjectArt from "./ProjectArt";
 
-// The whole page is one pinned stage driven by one timeline. One unit of
-// timeline is one step of the day; SCREENS_PER_UNIT sets how far you scroll for it.
+// The whole page is one fixed stage driven by one timeline. Nothing on screen
+// scrolls: the page is only a tall, empty track whose position sets the time of day.
+// One unit of timeline is one step; SCREENS_PER_UNIT sets how far you scroll for it.
 const SCREENS_PER_UNIT = 0.85;
 const STORY = 1;
 const TILT = STORY + chapters.length;
@@ -54,7 +55,6 @@ export default function Day() {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     window.history.replaceState(window.history.state, "", hash);
-    const smoother = ScrollSmoother.get();
     const top = scrollFor(hash);
     const state = { y: window.scrollY };
     gsap.to(state, {
@@ -62,7 +62,7 @@ export default function Day() {
       duration: gsap.utils.clamp(0.6, 2.4, Math.abs(top - state.y) / 3000),
       ease: "power2.inOut",
       overwrite: true,
-      onUpdate: () => (smoother ? smoother.scrollTop(state.y) : window.scrollTo(0, state.y)),
+      onUpdate: () => window.scrollTo(0, state.y),
     });
   };
 
@@ -71,7 +71,6 @@ export default function Day() {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         document.documentElement.dataset.live = "";
-        ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1.2 });
 
         const W = () => window.innerWidth;
         const H = () => document.querySelector<HTMLElement>(".stage")!.offsetHeight;
@@ -96,7 +95,7 @@ export default function Day() {
             paused: true,
             onComplete: () => {
               sunHasRisen = true;
-              ScrollSmoother.get()?.paused(false);
+              delete document.documentElement.dataset.loading;
               intro.play();
             },
           })
@@ -119,7 +118,7 @@ export default function Day() {
         if (sunHasRisen || window.location.hash in stops || window.scrollY > 0) {
           loader.progress(1);
         } else {
-          ScrollSmoother.get()?.paused(true);
+          document.documentElement.dataset.loading = "";
           const patience = new Promise((done) => setTimeout(done, 2500));
           Promise.race([document.fonts.ready, patience]).then(() => { if (live) loader.play(); });
         }
@@ -133,11 +132,10 @@ export default function Day() {
         const tl = gsap.timeline({
           defaults: { ease: "none", duration: 1 },
           scrollTrigger: {
-            trigger: ".stage",
+            trigger: root.current,
             start: "top top",
-            end: () => `+=${window.innerHeight * SCREENS_PER_UNIT * END}`,
-            pin: true,
-            scrub: true,
+            end: "bottom bottom",
+            scrub: 0.8, // the scene glides after the scroll position, on touch as well
             invalidateOnRefresh: true,
           },
           onUpdate: () => {
@@ -238,16 +236,19 @@ export default function Day() {
           .set({}, {}, END);
 
         // Resizing or rotating keeps you at the same moment of the day.
-        const moveTo = (y: number) => {
-          const smoother = ScrollSmoother.get();
-          if (smoother) smoother.scrollTop(y);
-          else window.scrollTo(0, y);
-        };
+        // Jumps straight there instead of gliding through the scenes in between.
         const st = tl.scrollTrigger!;
+        const moveTo = (y: number) => {
+          window.scrollTo(0, y);
+          st.update();
+          st.getTween()?.progress(1);
+        };
         let progress = 0;
+        let length = st.end;
         const remember = () => { progress = st.progress; };
         const restore = () => {
-          if (progress > 0) moveTo(st.start + progress * (st.end - st.start));
+          if (progress > 0 && st.end !== length) moveTo(st.start + progress * (st.end - st.start));
+          length = st.end;
         };
 
         const { hash } = window.location;
@@ -264,6 +265,7 @@ export default function Day() {
           ScrollTrigger.removeEventListener("refresh", restore);
           trigger.current = null;
           delete document.documentElement.dataset.live;
+          delete document.documentElement.dataset.loading;
         };
       });
     },
@@ -275,7 +277,7 @@ export default function Day() {
   );
 
   return (
-    <div ref={root} id="top">
+    <div ref={root} id="top" className="day" style={{ "--screens": SCREENS_PER_UNIT * END } as React.CSSProperties}>
       <div className="loader" aria-hidden="true">
         <div className="loader-sun" />
         <div className="loader-ground">
@@ -293,109 +295,105 @@ export default function Day() {
         </div>
       </nav>
 
-      <div id="smooth-wrapper">
-        <div id="smooth-content">
-          <main className="stage">
-            <div className="scene" aria-hidden="true">
-              <div className="sky" />
-              <div className="rings"><i /><i /><i /></div>
-              <div className="dusk-ring" />
-              <div className="sun"><i /></div>
-              <div className="ground">
-                <div className="horizon">
-                  <div className="name-shadow">
-                    <div className="cast">
-                      <span className="cast-near"><b>SATYA</b> <b>PRAKASH</b></span>
-                      <span className="cast-far"><b>SATYA</b> <b>PRAKASH</b></span>
-                    </div>
-                  </div>
-                  <div className="objects object-shadows">
-                    {chapters.map((c) => <div key={c.id} className="object-shadow">{shape(c.shape)}</div>)}
-                  </div>
-                  <div className="objects">
-                    {chapters.map((c) => <div key={c.id} className="object">{shape(c.shape)}</div>)}
-                  </div>
+      <main className="stage">
+        <div className="scene" aria-hidden="true">
+          <div className="sky" />
+          <div className="rings"><i /><i /><i /></div>
+          <div className="dusk-ring" />
+          <div className="sun"><i /></div>
+          <div className="ground">
+            <div className="horizon">
+              <div className="name-shadow">
+                <div className="cast">
+                  <span className="cast-near"><b>SATYA</b> <b>PRAKASH</b></span>
+                  <span className="cast-far"><b>SATYA</b> <b>PRAKASH</b></span>
                 </div>
               </div>
+              <div className="objects object-shadows">
+                {chapters.map((c) => <div key={c.id} className="object-shadow">{shape(c.shape)}</div>)}
+              </div>
+              <div className="objects">
+                {chapters.map((c) => <div key={c.id} className="object">{shape(c.shape)}</div>)}
+              </div>
             </div>
-
-            <section className="hero">
-              <div className="name-window">
-                <h1 className="name" aria-label={site.name}><span>SATYA</span> <span>PRAKASH</span></h1>
-              </div>
-              <div className="hero-copy">
-                <p>{site.intro}</p>
-                <a href="#story" onClick={travel}>Scroll back to 2021</a>
-              </div>
-            </section>
-
-            <section className="story" id="story" aria-labelledby="story-title">
-              <h2 id="story-title" className="sr-only">Story</h2>
-              <ol>
-                {chapters.map((c) => (
-                  <li key={c.id} id={c.id} className="chapter" style={{ "--sky": c.sky, "--ink": c.ink } as React.CSSProperties}>
-                    <h3>{c.when}</h3>
-                    <p>{c.text}</p>
-                  </li>
-                ))}
-              </ol>
-              <div className="ticks" style={{ color: chapters[chapter].groundInk }}>
-                <div className="ticks-line"><div className="ticks-fill" /></div>
-                {chapters.map((c, i) => (
-                  <a key={c.id} href={`#${c.id}`} onClick={travel} aria-current={i === chapter ? "step" : undefined}>{c.when}</a>
-                ))}
-              </div>
-            </section>
-
-            <div className="dial">
-              <div className="plate" aria-hidden="true"><div className="hand" /></div>
-              <div className="gnomon" aria-hidden="true" />
-              {projects.map((p, i) => (
-                <a
-                  key={p.slug}
-                  href={`#${p.slug}`}
-                  onClick={travel}
-                  className="hour"
-                  aria-current={i === active ? "true" : undefined}
-                  style={{ rotate: `${dialAngle(i)}deg` }}
-                >
-                  {p.name}
-                </a>
-              ))}
-            </div>
-
-            <section className="projects" id="projects" aria-labelledby="projects-title">
-              <h2 id="projects-title">Projects, told by the shadow</h2>
-              <div className="previews">
-                {projects.map((p, i) => (
-                  <article key={p.slug} id={p.slug} className="preview" data-active={i === active || undefined}>
-                    <ProjectArt project={p} />
-                    <div className="preview-copy">
-                      <h3>{p.name}</h3>
-                      <p className="preview-kind">{p.kind}{p.sample && <span>Sample project</span>}</p>
-                      <p>{p.summary}</p>
-                      {p.caseStudy && <Link href={`/work/${p.slug}`} className="button">Read the case study</Link>}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className="contact" id="contact" aria-labelledby="contact-title">
-              <div className="contact-lead">
-                <h2 id="contact-title">Got something to build?</h2>
-                <p>Tell me what it is, who it is for, and when you need it. Websites and mobile apps are what I do best.</p>
-              </div>
-              <footer className="contact-links">
-                <a className="contact-email" href={`mailto:${site.email}`}>{site.email}</a>
-                <div>
-                  {site.links.map((l) => <a key={l.label} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}
-                </div>
-              </footer>
-            </section>
-          </main>
+          </div>
         </div>
-      </div>
+
+        <section className="hero">
+          <div className="name-window">
+            <h1 className="name" aria-label={site.name}><span>SATYA</span> <span>PRAKASH</span></h1>
+          </div>
+          <div className="hero-copy">
+            <p>{site.intro}</p>
+            <a href="#story" onClick={travel}>Scroll back to 2021</a>
+          </div>
+        </section>
+
+        <section className="story" id="story" aria-labelledby="story-title">
+          <h2 id="story-title" className="sr-only">Story</h2>
+          <ol>
+            {chapters.map((c) => (
+              <li key={c.id} id={c.id} className="chapter" style={{ "--sky": c.sky, "--ink": c.ink } as React.CSSProperties}>
+                <h3>{c.when}</h3>
+                <p>{c.text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="ticks" style={{ color: chapters[chapter].groundInk }}>
+            <div className="ticks-line"><div className="ticks-fill" /></div>
+            {chapters.map((c, i) => (
+              <a key={c.id} href={`#${c.id}`} onClick={travel} aria-current={i === chapter ? "step" : undefined}>{c.when}</a>
+            ))}
+          </div>
+        </section>
+
+        <div className="dial">
+          <div className="plate" aria-hidden="true"><div className="hand" /></div>
+          <div className="gnomon" aria-hidden="true" />
+          {projects.map((p, i) => (
+            <a
+              key={p.slug}
+              href={`#${p.slug}`}
+              onClick={travel}
+              className="hour"
+              aria-current={i === active ? "true" : undefined}
+              style={{ rotate: `${dialAngle(i)}deg` }}
+            >
+              {p.name}
+            </a>
+          ))}
+        </div>
+
+        <section className="projects" id="projects" aria-labelledby="projects-title">
+          <h2 id="projects-title">Projects, told by the shadow</h2>
+          <div className="previews">
+            {projects.map((p, i) => (
+              <article key={p.slug} id={p.slug} className="preview" data-active={i === active || undefined}>
+                <ProjectArt project={p} />
+                <div className="preview-copy">
+                  <h3>{p.name}</h3>
+                  <p className="preview-kind">{p.kind}{p.sample && <span>Sample project</span>}</p>
+                  <p>{p.summary}</p>
+                  {p.caseStudy && <Link href={`/work/${p.slug}`} className="button">Read the case study</Link>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="contact" id="contact" aria-labelledby="contact-title">
+          <div className="contact-lead">
+            <h2 id="contact-title">Got something to build?</h2>
+            <p>Tell me what it is, who it is for, and when you need it. Websites and mobile apps are what I do best.</p>
+          </div>
+          <footer className="contact-links">
+            <a className="contact-email" href={`mailto:${site.email}`}>{site.email}</a>
+            <div>
+              {site.links.map((l) => <a key={l.label} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}
+            </div>
+          </footer>
+        </section>
+      </main>
     </div>
   );
 }
