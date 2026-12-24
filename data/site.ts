@@ -1,12 +1,11 @@
-// Placeholder links: replace them before launch.
 export const site = {
   name: "Satya Prakash",
   fullName: "Satya Prakash Sahoo",
   intro: "I build websites and mobile apps at Metaborong Technologies.",
   email: "mail@satyaprakashsahoo.in",
   links: [
-    { label: "GitHub", href: "https://github.com" },
-    { label: "LinkedIn", href: "https://www.linkedin.com" },
+    { label: "GitHub", href: "https://github.com/Satya1824" },
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/satya-prakash-sahoo-932a23209/" },
   ],
 };
 
